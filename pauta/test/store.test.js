@@ -75,7 +75,7 @@ test("addItem suma la noticia de último minuto primera, con id nuevo", async ()
   await updatePauta(p.id, { order: [3, 1, 4, 2], done: [1] });
   const { pauta, item } = await addItem(p.id, { title: "temblor fuerte", titulo: "Fuerte temblor en la zona central", tono: "serio" });
   assert.deepEqual(item, {
-    id: 5, title: "temblor fuerte", titulo: "Fuerte temblor en la zona central", url: "", domain: "", tono: "serio", done: false, ultimo: true,
+    id: 5, title: "temblor fuerte", titulo: "Fuerte temblor en la zona central", url: "", domain: "", tono: "serio", tema: "", done: false, ultimo: true,
   });
   assert.deepEqual(pauta.items.map((it) => it.id), [5, 3, 1, 4, 2]);
   assert.deepEqual(pauta.items.map((it) => it.done), [false, false, true, false, false]);

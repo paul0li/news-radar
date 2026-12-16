@@ -1,4 +1,4 @@
-// Pauta editorial: ordena la pauta del día intercalando notas graciosas y serias.
+// Pauta editorial: ordena la pauta del día por temas (o por persona), de lo serio a lo gracioso.
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
@@ -12,6 +12,7 @@ import {
 } from "./store.js";
 import { actualizarHoroscopos } from "./horoscopo.js";
 import { tituloSeguro } from "./titulo.js";
+import { limpiarTema, agruparPorTema, SIN_TITULO } from "./tema.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -29,22 +30,21 @@ const APP_PASSWORD = process.env.APP_PASSWORD || "";
 const MAX_BODY = 200_000;
 
 const SYSTEM = `Eres el editor de pauta de una transmisión en vivo donde se comentan links (noticias, redes sociales, videos).
-Tu trabajo: ordenar los links para retener a la audiencia y que no abandone la transmisión.
+Tu trabajo: ordenar los links por tema, para que la conversación fluya y no salte de una tragedia a un chiste y de vuelta.
 
 Reglas:
 - Clasifica cada link por tono: "gracioso" (humor, absurdo, viral liviano), "serio" (noticia dura, política, economía, tragedia) o "neutro" (curioso, interesante, ni chiste ni noticia dura).
-- Intercala: nunca más de 2 serios seguidos; después de algo pesado, viene algo que alivie.
-- Abre con un gancho fuerte (idealmente gracioso o muy llamativo) y cierra arriba, con algo memorable.
-- Reparte lo mejor a lo largo de toda la pauta, no lo concentres al inicio.
-- Agrupa temas relacionados solo si se potencian; evita repetir el mismo tema seguido.
-- No cuentes chistes sobre tragedias: si hay una muerte o desgracia, no pongas inmediatamente antes algo burlón del mismo tema.
+- El tema se decide leyendo el título: el dominio no dice el tema (un mismo diario publica de todo).
+- "tema": una etiqueta breve (1 a 3 palabras, en español, con mayúscula inicial) del tema del link, por ejemplo "Política", "Economía", "Policial", "Internacional", "Deportes", "Espectáculos", "Ciencia y tecnología", "Virales". Un tema también puede ser una persona: si 2 o más links son sobre la misma persona (o personaje, cuenta o grupo), su tema es su nombre (por ejemplo "Kast" o "Shakira"), aunque los links sean de áreas distintas. Usa exactamente la misma etiqueta para todos los links del mismo tema, y no hagas temas de un solo link si cabe en otro.
+- Ordena por bloques de tema: todos los links de un mismo tema van juntos, uno tras otro. Dentro de cada bloque, los relacionados entre sí (la misma noticia o personaje) van pegados.
+- No intercales tonos: lo serio va junto con lo serio y lo gracioso junto con lo gracioso. Parte con los bloques de actualidad dura (lo más importante del día primero), sigue con los temas más livianos y deja lo gracioso y viral para el final.
+- No cuentes chistes sobre tragedias: si hay una muerte o desgracia, no pongas pegado a ella algo burlón del mismo tema.
 - Solo puedes usar los ids entregados. Incluye cada id exactamente una vez.
 - "titulo": el título que se lee en pantalla. Es el título original EXACTO; lo único que puedes hacer es corregir faltas de ortografía.
   - Corrige solo palabras mal escritas (letras equivocadas y tildes que faltan o sobran). Nada más.
   - No toques nada más: ni mayúsculas ni minúsculas (tampoco al inicio ni en nombres propios), ni puntuación, ni espacios, ni emojis.
   - Usa las mismas palabras, en el mismo orden: no agregues, quites, cambies ni reordenes palabras, no cambies abreviaciones ("q", "xq") ni expandas siglas.
   - Si el título no tiene faltas, devuélvelo idéntico.
-  - Si el original es solo un dominio o una URL, escribe un título neutro y breve basado en eso, sin inventar el contenido.
   - Ejemplos:
     "perro roba pollo en noticiero en vivo" → "perro roba pollo en noticiero en vivo"
     "el gato q abrio el refri" → "el gato q abrió el refri"
@@ -64,9 +64,10 @@ const SCHEMA = {
         properties: {
           id: { type: "integer" },
           tono: { type: "string", enum: ["gracioso", "serio", "neutro"] },
+          tema: { type: "string" },
           titulo: { type: "string" },
         },
-        required: ["id", "tono", "titulo"],
+        required: ["id", "tono", "tema", "titulo"],
         additionalProperties: false,
       },
     },
@@ -179,7 +180,11 @@ function runClaude(prompt, { schema = SCHEMA, system = SYSTEM, buscar = false } 
   });
 }
 
+// Los links sin título no van a la IA: no hay nada que leer para su tema. reconciliar() los deja
+// al final, en el bloque "Sin título", con el link tal cual.
 async function ordenar(items, criterio) {
+  items = items.filter((it) => !it.sinTitulo);
+  if (!items.length) return [];
   const lista = items.map((it) => `${it.id}. ${it.title} (${it.domain})`).join("\n");
   const extra = criterio ? `\n\nIndicación extra del editor para hoy: ${criterio}` : "";
   const { orden } = await runIA(`Links de hoy (id. título (dominio)):\n${lista}${extra}`);
@@ -191,7 +196,7 @@ async function ordenar(items, criterio) {
 async function redactarUltimoMinuto(titular, url) {
   const item = { id: 0, title: titular, url, domain: url ? domainOf(url) : "" };
   const { orden } = await runIA(
-    `Noticia de último minuto para sumar a una pauta ya armada. Va primera: corrige solo la ortografía de su título, con las mismas reglas (no toques mayúsculas, puntuación ni palabras) y clasifica su tono.\n` +
+    `Noticia de último minuto para sumar a una pauta ya armada. Va primera: corrige solo la ortografía de su título, con las mismas reglas (no toques mayúsculas, puntuación ni palabras) y clasifica su tono y su tema.\n` +
       `${item.id}. ${item.title} (${item.domain || "sin link"})`,
   );
   return reconciliar([item], orden)[0];
@@ -243,15 +248,15 @@ function reconciliar(items, orden) {
   const out = [];
   for (const o of orden) {
     const it = byId.get(o.id);
-    if (!it || seen.has(o.id)) continue;
+    if (!it || it.sinTitulo || seen.has(o.id)) continue;
     seen.add(o.id);
     // La IA solo corrige ortografía: si cambió palabras, se deshacen (ver titulo.js).
-    out.push({ ...it, tono: o.tono, titulo: tituloSeguro(it.title, o.titulo) });
+    out.push({ ...it, tono: o.tono, tema: limpiarTema(o.tema), titulo: tituloSeguro(it.title, o.titulo) });
   }
   for (const it of items) {
-    if (!seen.has(it.id)) out.push({ ...it, tono: "neutro", titulo: tituloSeguro(it.title, "") });
+    if (!seen.has(it.id)) out.push({ ...it, tono: "neutro", tema: it.sinTitulo ? SIN_TITULO : "", titulo: it.title });
   }
-  return out;
+  return agruparPorTema(out);
 }
 
 function authorized(req) {

@@ -1,4 +1,4 @@
-// Convierte texto pegado (cualquier formato razonable) en [{ id, title, url, domain }].
+// Convierte texto pegado (cualquier formato razonable) en [{ id, title, url, domain, sinTitulo? }].
 // Soporta: "Título https://..." en una línea, título en la línea anterior al link,
 // título en la línea siguiente (si la lista empieza con un link) y markdown [Título](url).
 
@@ -60,6 +60,11 @@ export function parseLinks(text) {
     pending = "";
   }
 
-  for (const it of items) if (!it.title) it.title = `${it.domain}${new URL(it.url).pathname}`.slice(0, 120);
+  // Sin título: se muestra el link tal cual (dominio + ruta) y queda marcado para avisar.
+  for (const it of items) {
+    if (it.title) continue;
+    it.title = `${it.domain}${new URL(it.url).pathname}`.slice(0, 120);
+    it.sinTitulo = true;
+  }
   return items;
 }
