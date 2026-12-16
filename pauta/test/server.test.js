@@ -60,6 +60,20 @@ async function armarPauta() {
   return data.pauta;
 }
 
+test("los links sin título van al final, en su bloque, con el link tal cual", async () => {
+  const texto = "Perro roba pollo https://a.cl/1\nhttps://b.cl/noticia/2\nSube la tasa https://c.cl/3\nhttps://d.cl/x";
+  const { status, data } = await api("/api/ordenar", { texto });
+  assert.equal(status, 200);
+  const items = data.pauta.items;
+  assert.deepEqual(items.slice(-2).map((it) => [it.titulo, it.tema, it.sinTitulo]), [
+    ["b.cl/noticia/2", "Sin título", true],
+    ["d.cl/x", "Sin título", true],
+  ]);
+  assert.ok(items.slice(0, 2).every((it) => !it.sinTitulo && it.tema !== "Sin título"));
+  const { data: guardada } = await api(`/api/pautas/${data.pauta.id}`);
+  assert.equal(guardada.pauta.items.filter((it) => it.sinTitulo).length, 2);
+});
+
 test("último minuto: la IA redacta el titular y la noticia queda primera", async () => {
   const p = await armarPauta();
   const { status, data } = await api(`/api/pautas/${p.id}/ultimo`, { titular: "  temblor   fuerte zona central ", url: "https://www.emol.com/x" });

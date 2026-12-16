@@ -52,7 +52,7 @@ export async function createPauta({ criterio = "", items }) {
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
     criterio,
-    items: items.map(({ id, title, titulo, url, domain, tono }) => ({ id, title, titulo: titulo || title, url, domain, tono, done: false })),
+    items: items.map(({ id, title, titulo, url, domain, tono, tema = "", sinTitulo }) => ({ id, title, titulo: titulo || title, url, domain, tono, tema, ...(sinTitulo ? { sinTitulo: true } : {}), done: false })),
   };
   return save(pauta);
 }
@@ -135,13 +135,13 @@ export async function updatePauta(id, { order, done, actual } = {}) {
 }
 
 // Noticia de último minuto: entra primera, con un id nuevo (el mayor + 1).
-export async function addItem(id, { title, titulo, url = "", domain = "", tono = "neutro" }) {
+export async function addItem(id, { title, titulo, url = "", domain = "", tono = "neutro", tema = "" }) {
   fileOf(id);
   return withLock(id, async () => {
     const pauta = await getPauta(id);
     const item = {
       id: pauta.items.reduce((max, it) => Math.max(max, it.id), 0) + 1,
-      title, titulo: titulo || title, url, domain, tono, done: false, ultimo: true,
+      title, titulo: titulo || title, url, domain, tono, tema, done: false, ultimo: true,
     };
     pauta.items.unshift(item);
     pauta.updatedAt = new Date().toISOString();

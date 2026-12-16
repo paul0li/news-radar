@@ -1,8 +1,9 @@
 # 📡 Pauta editorial
 
 A tiny web app for live-stream hosts who comment on links. Paste the day's list (~40 links from news
-sites, social media, videos; title + URL in almost any format) and an AI returns a running order that
-**alternates funny and serious stories** so viewers don't drop off. Every link opens in a new tab.
+sites, social media, videos; title + URL in almost any format) and an AI returns a running order
+**grouped by topic**, read from each headline (a person counts as a topic when several links are about them): hard news first, then lighter topics, with the funny and viral ones at the end,
+so the show doesn't jump from a tragedy to a joke and back. Every link opens in a new tab.
 
 - One HTML file with no libraries, plus a Node server with **zero dependencies**.
 - Uses the **OpenAI API** when `OPENAI_API_KEY` is set (Responses API with strict structured output,
@@ -12,9 +13,13 @@ sites, social media, videos; title + URL in almost any format) and an AI returns
   Capitalization, punctuation, spacing and emojis stay exactly as written, and words are never added,
   removed or reordered. This is enforced in code (`titulo.js`), not only asked in the prompt: the
   AI's headline is compared word by word with yours, and anything beyond a spelling fix is undone.
-- The AI only returns **ids**, a tone and a one-line reason. URLs always come from your original list,
+- A link pasted **without a headline** is not sent to the AI: it shows as the link itself
+  (domain + path), goes to a "Sin título" block at the end, and the page warns about it until you
+  give it a headline with ✎.
+- The AI only returns **ids**, a tone, a topic label and the spell-checked headline. URLs always come from your original list,
   so they can never be invented or altered. Missing or duplicated ids are fixed server-side
-  (anything missing goes at the end).
+  (anything missing goes at the end). Links with the same topic are always kept together in code
+  (`tema.js`): each topic block sits where its first link was placed, even if the AI interleaved them.
 
 > The UI and the editorial prompt are in Spanish, since the app was built for a Chilean stream.
 
@@ -176,13 +181,13 @@ All endpoints use the same auth as the page.
 | `POST /api/extras/galletita` | `{ donacion, usuario? }` | `{ galleta, nueva, sinUsar }`. The same donation always gets the same cookie; `409` if there are none today. |
 | `PATCH /api/pautas/:id/items/:itemId` | `{ titulo }` | `{ pauta, item }`. Edits the headline shown on screen; an empty `titulo` restores the original title. |
 
-A pauta is `{ id, createdAt, updatedAt, criterio, actual, items: [{ id, title, titulo, url, domain, tono, done }] }`;
+A pauta is `{ id, createdAt, updatedAt, criterio, actual, items: [{ id, title, titulo, url, domain, tono, tema, sinTitulo?, done }] }`;
 the order of `items` is the running order. Invalid input returns `400`, unknown ids `404`, both as `{ error }`.
 
 ## Tuning the editorial rules
 
-The rules (open with a hook, never more than two serious stories in a row, no jokes right next to a
-tragedy, headlines only spell-checked, and so on) live in the `SYSTEM` prompt in [`server.js`](server.js).
+The rules (topic blocks, hard news first and funny stories last, no jokes right next to a tragedy,
+headlines only spell-checked, and so on) live in the `SYSTEM` prompt in [`server.js`](server.js).
 Fortune cookies have no rules of their own: the host's request goes to the AI as is. The UI also has an
 optional "extra instruction" field for the day.
 

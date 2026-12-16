@@ -25,4 +25,5 @@ test("markdown y link sin título", () => {
   assert.equal(r[0].title, "Meme del día");
   assert.equal(r[1].title, "biobiochile.cl/noticia/123");
   assert.deepEqual(r.map((x) => x.id), [1, 2]);
+  assert.deepEqual(r.map((x) => x.sinTitulo), [undefined, true]);
 });
