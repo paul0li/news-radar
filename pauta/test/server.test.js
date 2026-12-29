@@ -74,6 +74,18 @@ test("los links sin título van al final, en su bloque, con el link tal cual", a
   assert.equal(guardada.pauta.items.filter((it) => it.sinTitulo).length, 2);
 });
 
+test("guarda el texto pegado tal cual y las líneas de cada link", async () => {
+  const texto = "4 - Vecinos  reclaman\r\nTres detenidas.\r\nhttps://a.cl/1\r\n\r\n nota suelta \r\n";
+  const { data } = await api("/api/ordenar", { texto });
+  const { data: { pauta } } = await api(`/api/pautas/${data.pauta.id}`);
+  assert.equal(pauta.texto, texto);
+  assert.equal(pauta.items[0].title, "Vecinos reclaman Tres detenidas.");
+  assert.equal(pauta.items[0].original, "4 - Vecinos  reclaman\nTres detenidas.\nhttps://a.cl/1");
+  const { data: u } = await api(`/api/pautas/${pauta.id}/ultimo`, { titular: " temblor  fuerte", url: "https://b.cl/2" });
+  assert.equal(u.item.original, " temblor  fuerte\nhttps://b.cl/2");
+  assert.equal(u.pauta.texto, texto);
+});
+
 test("último minuto: la IA redacta el titular y la noticia queda primera", async () => {
   const p = await armarPauta();
   const { status, data } = await api(`/api/pautas/${p.id}/ultimo`, { titular: "  temblor   fuerte zona central ", url: "https://www.emol.com/x" });

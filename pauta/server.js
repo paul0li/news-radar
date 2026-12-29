@@ -340,7 +340,7 @@ const server = http.createServer(async (req, res) => {
       if (items.length > 150) return send(res, 400, { error: "Máximo 150 links por pauta." });
       const crit = String(criterio).slice(0, 500);
       const orden = await ordenar(items, crit);
-      const pauta = await createPauta({ criterio: crit, items: reconciliar(items, orden) });
+      const pauta = await createPauta({ criterio: crit, texto: String(texto), items: reconciliar(items, orden) });
       return send(res, 200, { pauta, model: MODEL });
     } catch (err) {
       console.error(err);
@@ -392,7 +392,8 @@ const server = http.createServer(async (req, res) => {
       if (url && !/^https?:\/\/\S+$/i.test(url)) return send(res, 400, { error: "El link debe empezar con http:// o https://" });
       await getPauta(um[1]); // 400/404 antes de gastar una llamada a la IA
       const nuevo = await redactarUltimoMinuto(titular, url);
-      return send(res, 200, await addItem(um[1], nuevo));
+      const original = [body.titular, body.url].filter(Boolean).join("\n");
+      return send(res, 200, await addItem(um[1], { ...nuevo, original }));
     } catch (err) {
       if (err.status) return send(res, err.status, { error: err.message });
       console.error(err);

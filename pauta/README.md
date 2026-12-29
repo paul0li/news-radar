@@ -13,6 +13,11 @@ so the show doesn't jump from a tragedy to a joke and back. Every link opens in 
   Capitalization, punctuation, spacing and emojis stay exactly as written, and words are never added,
   removed or reordered. This is enforced in code (`titulo.js`), not only asked in the prompt: the
   AI's headline is compared word by word with yours, and anything beyond a spelling fix is undone.
+- A headline can span several consecutive lines: they are joined. A blank line, or a line that starts with
+  list numbering, starts a new headline. List numbering (`4.`, `4)`, `4 -`, `18•`) is dropped, while figures
+  such as `5.4` or `3-1` are kept.
+- The pasted text is always saved with the pauta (`texto`), and each link keeps its own lines (`original`),
+  so what was pasted can be compared with what came out.
 - A link pasted **without a headline** is not sent to the AI: it shows as the link itself
   (domain + path), goes to a "Sin título" block at the end, and the page warns about it until you
   give it a headline with ✎.
@@ -181,7 +186,7 @@ All endpoints use the same auth as the page.
 | `POST /api/extras/galletita` | `{ donacion, usuario? }` | `{ galleta, nueva, sinUsar }`. The same donation always gets the same cookie; `409` if there are none today. |
 | `PATCH /api/pautas/:id/items/:itemId` | `{ titulo }` | `{ pauta, item }`. Edits the headline shown on screen; an empty `titulo` restores the original title. |
 
-A pauta is `{ id, createdAt, updatedAt, criterio, actual, items: [{ id, title, titulo, url, domain, tono, tema, sinTitulo?, done }] }`;
+A pauta is `{ id, createdAt, updatedAt, criterio, texto, actual, items: [{ id, title, titulo, url, domain, tono, tema, original, sinTitulo?, done }] }`;
 the order of `items` is the running order. Invalid input returns `400`, unknown ids `404`, both as `{ error }`.
 
 ## Tuning the editorial rules
