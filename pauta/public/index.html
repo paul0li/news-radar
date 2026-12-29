@@ -117,6 +117,10 @@
   .p-meta { color: var(--muted); font-size: 13px; margin: 0; }
   .p-crit { margin: 8px 0 0; font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--card); border: 1px dashed var(--line); overflow-wrap: anywhere; }
   .p-crit b { font-weight: 600; color: var(--muted); }
+  .p-sintitulo { margin: 8px 0 0; font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--card); border: 1px solid var(--err); overflow-wrap: anywhere; }
+  .p-sintitulo b { color: var(--err); }
+  .p-sintitulo ul { margin: 4px 0 0; padding-left: 18px; }
+  .plist .meta .sin-titulo { color: var(--err); font-weight: 700; }
   .rhythm { display: flex; gap: 2px; margin: 14px 0 0; }
   .rhythm span { flex: 1; height: 8px; border-radius: 2px; transition: opacity .3s; }
   .rhythm span.done { opacity: .22; }
@@ -148,6 +152,7 @@
   .plist .t a:focus-visible { outline: none; }
   .plist .t a:focus-visible::after { outline: 3px solid var(--accent); outline-offset: 2px; }
   .plist > li:hover .t a { text-decoration: underline; }
+  .plist .meta .tema { font-weight: 600; color: var(--ink); }
   .plist .meta { font-size: 13px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
   /* Reordenar: se arrastra solo desde el ⋮⋮ (el resto de la fila sigue haciendo scroll y abriendo links) */
   .grip { position: relative; z-index: 1; align-self: stretch; display: flex; align-items: center; justify-content: center; width: 48px; min-height: 56px; height: auto; margin: -14px 0 -14px -14px; padding: 0; border-radius: 10px 0 0 10px; background: transparent; color: var(--muted); font: 700 18px system-ui, sans-serif; letter-spacing: -2px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -251,6 +256,7 @@
     <h2 id="pTitle">Orden sugerido</h2>
     <p class="p-meta" id="pMeta"></p>
     <p class="p-crit" id="pCrit" hidden><b>Indicación:</b> <span></span></p>
+    <div class="p-sintitulo" id="pSinTitulo" role="status" hidden><b></b><ul></ul></div>
     <div class="rhythm" id="rhythm" title="Ritmo de la pauta"></div>
     <div class="toolbar" id="toolbar">
       <button id="openNext">Abrir siguiente ↗</button>
@@ -478,11 +484,26 @@
     }));
   }
 
+  // Links que llegaron sin título y que todavía nadie tituló con ✎ (se ven como el link tal cual).
+  const faltaTitulo = (it) => it.sinTitulo && (it.titulo || it.title) === it.title;
+
+  function renderSinTitulo() {
+    const sin = items.filter(faltaTitulo);
+    $("pSinTitulo").hidden = !sin.length;
+    if (!sin.length) return;
+    $("pSinTitulo").querySelector("b").textContent = sin.length === 1
+      ? "1 link no tiene título. Ponle uno con ✎:"
+      : `${sin.length} links no tienen título. Ponles uno con ✎:`;
+    $("pSinTitulo").querySelector("ul").replaceChildren(...sin.map((it) =>
+      Object.assign(document.createElement("li"), { textContent: `${items.indexOf(it) + 1}. ${it.url}` })));
+  }
+
   // Dibuja la barra de ritmo y la lista en el orden de `items`. Los vistos se omiten salvo con
   // "Mostrar vistos"; cada link conserva su número en la pauta completa (índice en `items` + 1).
   function renderList() {
     if (drag) endDrag(false);
     renderRhythm();
+    renderSinTitulo();
     $("list").replaceChildren();
     items.forEach((it, i) => {
       if (it.done && !showDone) return;
@@ -505,6 +526,8 @@
       const meta = li.querySelector(".meta");
       if (it.ultimo) meta.append(Object.assign(document.createElement("b"), { textContent: "Último minuto" }), it.domain ? ` · ${it.domain}` : "");
       else meta.textContent = it.domain;
+      if (faltaTitulo(it)) meta.prepend(Object.assign(document.createElement("span"), { className: "sin-titulo", textContent: "Sin título" }), meta.childNodes.length ? " · " : "");
+      else if (it.tema && !it.sinTitulo) meta.prepend(Object.assign(document.createElement("span"), { className: "tema", textContent: it.tema }), meta.childNodes.length ? " · " : "");
       li.querySelector(".tag").textContent = it.tono;
       const edit = li.querySelector(".edit");
       edit.title = "Editar titular";

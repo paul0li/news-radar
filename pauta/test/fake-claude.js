@@ -4,6 +4,7 @@
 // de galletitas, devuelve 15 inventadas (generar) o las líneas del texto pegado (separar).
 const DELAY = Number(process.env.FAKE_DELAY_MS ?? 1500);
 const TONOS = ["gracioso", "serio", "neutro"];
+const TEMAS = ["Política", "Economía", "Policial", "Deportes", "Virales"];
 
 let prompt = "";
 process.stdin.setEncoding("utf8");
@@ -24,7 +25,8 @@ process.stdin.on("end", () => {
   }
   const orden = ids.map((id) => {
     const tono = TONOS[Math.floor(Math.random() * TONOS.length)];
-    return { id, tono, titulo: `(fake) Título reescrito ${id}` };
+    const tema = TEMAS[Math.floor(Math.random() * TEMAS.length)];
+    return { id, tono, tema, titulo: `(fake) Título reescrito ${id}` };
   });
   const out = {
     type: "result",
